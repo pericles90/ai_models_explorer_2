@@ -1,0 +1,27 @@
+# Arquivos temporários, dependências e saídas locais
+node_modules/
+coverage/
+dist/
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+Thumbs.db
+
+# Configurações e credenciais locais (não publicar)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Respostas reais da API, coletas e artefatos temporários
+.cache/
+.tmp/
+downloads/
+dumps/
+snapshots/
+catalog.json
+catalog-*.json
+api-response*.json
+cloudprice-response*.json

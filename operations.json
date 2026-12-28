@@ -1,0 +1,1025 @@
+[
+  {
+    "path": "/models",
+    "method": "GET",
+    "name": "Catálogo de modelos",
+    "params": [
+      {
+        "k": "type",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "all"
+      },
+      {
+        "k": "creator",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "family",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "tier",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "capability",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "provider",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "has_pricing",
+        "loc": "query",
+        "req": false,
+        "type": "boolean"
+      },
+      {
+        "k": "deprecated",
+        "loc": "query",
+        "req": false,
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "k": "min_context",
+        "loc": "query",
+        "req": false,
+        "type": "integer"
+      },
+      {
+        "k": "max_context",
+        "loc": "query",
+        "req": false,
+        "type": "integer"
+      },
+      {
+        "k": "q",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "maxLength": 200
+      },
+      {
+        "k": "sort",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "-intelligence_index_rank"
+      },
+      {
+        "k": "include",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "currency",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "maxLength": 3,
+        "minLength": 3,
+        "default": "USD"
+      },
+      {
+        "k": "page_size",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "default": 50
+      },
+      {
+        "k": "next_token",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "path": "/models/options",
+    "method": "GET",
+    "name": "Opções e facetas",
+    "params": [
+      {
+        "k": "type",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "all"
+      },
+      {
+        "k": "creator",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "family",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "tier",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "capability",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "provider",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "has_pricing",
+        "loc": "query",
+        "req": false,
+        "type": "boolean"
+      },
+      {
+        "k": "deprecated",
+        "loc": "query",
+        "req": false,
+        "type": "boolean",
+        "default": false
+      }
+    ]
+  },
+  {
+    "path": "/models/typeahead",
+    "method": "GET",
+    "name": "Sugestões de busca",
+    "params": [
+      {
+        "k": "q",
+        "loc": "query",
+        "req": true,
+        "type": "string",
+        "maxLength": 200,
+        "minLength": 1
+      },
+      {
+        "k": "limit",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20,
+        "default": 8
+      }
+    ]
+  },
+  {
+    "path": "/models/resolve",
+    "method": "GET",
+    "name": "Resolver identificadores",
+    "params": [
+      {
+        "k": "ids",
+        "loc": "query",
+        "req": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "path": "/models/bulk",
+    "method": "GET",
+    "name": "Consultar até cinco modelos",
+    "params": [
+      {
+        "k": "ids",
+        "loc": "query",
+        "req": true,
+        "type": "string"
+      },
+      {
+        "k": "include",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "currency",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "maxLength": 3,
+        "minLength": 3,
+        "default": "USD"
+      }
+    ]
+  },
+  {
+    "path": "/models/{id}",
+    "method": "GET",
+    "name": "Ficha de um modelo",
+    "params": [
+      {
+        "k": "id",
+        "loc": "path",
+        "req": true,
+        "type": "string"
+      },
+      {
+        "k": "include",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "currency",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "USD"
+      }
+    ]
+  },
+  {
+    "path": "/models/{id}/pricing",
+    "method": "GET",
+    "name": "Preços por oferta",
+    "params": [
+      {
+        "k": "id",
+        "loc": "path",
+        "req": true,
+        "type": "string"
+      },
+      {
+        "k": "currency",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "USD"
+      },
+      {
+        "k": "provider",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "tier",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "dimension",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "region",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "path": "/models/{id}/pricing/calculate",
+    "method": "GET",
+    "name": "Calcular custo de um modelo",
+    "params": [
+      {
+        "k": "id",
+        "loc": "path",
+        "req": true,
+        "type": "string"
+      },
+      {
+        "k": "tier",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "standard"
+      },
+      {
+        "k": "provider",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "provider_model_id",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "region",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "currency",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "USD"
+      },
+      {
+        "k": "input_tokens",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "output_tokens",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "reasoning_tokens",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "cache_read_tokens",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "cache_write_tokens",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "images",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000,
+        "default": 0
+      },
+      {
+        "k": "audio_seconds",
+        "loc": "query",
+        "req": false,
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000000,
+        "default": 0
+      },
+      {
+        "k": "calls",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000000,
+        "default": 1
+      }
+    ]
+  },
+  {
+    "path": "/models/{id}/benchmarks",
+    "method": "GET",
+    "name": "Benchmarks de um modelo",
+    "params": [
+      {
+        "k": "id",
+        "loc": "path",
+        "req": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "path": "/models/{id}/compare",
+    "method": "GET",
+    "name": "Comparar ofertas",
+    "params": [
+      {
+        "k": "id",
+        "loc": "path",
+        "req": true,
+        "type": "string"
+      },
+      {
+        "k": "with",
+        "loc": "query",
+        "req": true,
+        "type": "string"
+      },
+      {
+        "k": "currency",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "USD"
+      },
+      {
+        "k": "dimensions",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "tier",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "standard"
+      },
+      {
+        "k": "provider",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "path": "/models/{id}/similar",
+    "method": "GET",
+    "name": "Modelos semelhantes",
+    "params": [
+      {
+        "k": "id",
+        "loc": "path",
+        "req": true,
+        "type": "string"
+      },
+      {
+        "k": "limit",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "default": 10
+      },
+      {
+        "k": "strategy",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "enum": ["balanced", "capability", "price", "performance"],
+        "default": "balanced"
+      },
+      {
+        "k": "currency",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "USD"
+      }
+    ]
+  },
+  {
+    "path": "/models/{id}/instances",
+    "method": "GET",
+    "name": "Infraestrutura para um modelo",
+    "params": [
+      {
+        "k": "id",
+        "loc": "path",
+        "req": true,
+        "type": "string"
+      },
+      {
+        "k": "cloud",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "enum": ["all", "aws", "azure", "gcp"],
+        "default": "all"
+      },
+      {
+        "k": "quant",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "enum": ["fp16", "fp8", "int4"],
+        "default": "int4"
+      },
+      {
+        "k": "limit",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "default": 10
+      }
+    ]
+  },
+  {
+    "path": "/providers",
+    "method": "GET",
+    "name": "Diretório de provedores",
+    "params": [
+      {
+        "k": "has_models",
+        "loc": "query",
+        "req": false,
+        "type": "boolean"
+      },
+      {
+        "k": "has_pricing",
+        "loc": "query",
+        "req": false,
+        "type": "boolean"
+      },
+      {
+        "k": "hosts_platform",
+        "loc": "query",
+        "req": false,
+        "type": "boolean"
+      },
+      {
+        "k": "own_models",
+        "loc": "query",
+        "req": false,
+        "type": "boolean"
+      },
+      {
+        "k": "tags",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "sort",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "name"
+      }
+    ]
+  },
+  {
+    "path": "/providers/{id}",
+    "method": "GET",
+    "name": "Ficha de um provedor",
+    "params": [
+      {
+        "k": "id",
+        "loc": "path",
+        "req": true,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "path": "/providers/{id}/models",
+    "method": "GET",
+    "name": "Catálogo por provedor",
+    "params": [
+      {
+        "k": "id",
+        "loc": "path",
+        "req": true,
+        "type": "string"
+      },
+      {
+        "k": "type",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "all"
+      },
+      {
+        "k": "creator",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "q",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "maxLength": 200
+      },
+      {
+        "k": "sort",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "-intelligence_index_rank"
+      },
+      {
+        "k": "include",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "currency",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "USD"
+      },
+      {
+        "k": "page_size",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000,
+        "default": 50
+      },
+      {
+        "k": "next_token",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "path": "/benchmarks",
+    "method": "GET",
+    "name": "Diretório de benchmarks",
+    "params": []
+  },
+  {
+    "path": "/benchmarks/{slug}/leaderboard",
+    "method": "GET",
+    "name": "Ranking de benchmark",
+    "params": [
+      {
+        "k": "slug",
+        "loc": "path",
+        "req": true,
+        "type": "string"
+      },
+      {
+        "k": "type",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "creator",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "page_size",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 200,
+        "default": 50
+      },
+      {
+        "k": "next_token",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      }
+    ]
+  },
+  {
+    "path": "/calculate",
+    "method": "GET",
+    "name": "Simular custo de vários modelos • GET",
+    "params": [
+      {
+        "k": "models",
+        "loc": "query",
+        "req": true,
+        "type": "string"
+      },
+      {
+        "k": "tier",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "standard"
+      },
+      {
+        "k": "provider",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "provider_model_id",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "region",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "currency",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "default": "USD"
+      },
+      {
+        "k": "input_tokens",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "output_tokens",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "reasoning_tokens",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "cache_read_tokens",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "cache_write_tokens",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "images",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000,
+        "default": 0
+      },
+      {
+        "k": "audio_seconds",
+        "loc": "query",
+        "req": false,
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000000,
+        "default": 0
+      },
+      {
+        "k": "calls",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000000,
+        "default": 1
+      }
+    ]
+  },
+  {
+    "path": "/calculate",
+    "method": "POST",
+    "name": "Simular custo de vários modelos • POST",
+    "params": [
+      {
+        "k": "models",
+        "loc": "body",
+        "req": true
+      },
+      {
+        "k": "tier",
+        "loc": "body",
+        "req": false,
+        "type": "string",
+        "default": "standard"
+      },
+      {
+        "k": "provider",
+        "loc": "body",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "provider_model_id",
+        "loc": "body",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "region",
+        "loc": "body",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "currency",
+        "loc": "body",
+        "req": false,
+        "type": "string",
+        "default": "USD"
+      },
+      {
+        "k": "input_tokens",
+        "loc": "body",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "output_tokens",
+        "loc": "body",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "reasoning_tokens",
+        "loc": "body",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "cache_read_tokens",
+        "loc": "body",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "cache_write_tokens",
+        "loc": "body",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000000,
+        "default": 0
+      },
+      {
+        "k": "images",
+        "loc": "body",
+        "req": false,
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100000,
+        "default": 0
+      },
+      {
+        "k": "audio_seconds",
+        "loc": "body",
+        "req": false,
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000000,
+        "default": 0
+      },
+      {
+        "k": "calls",
+        "loc": "body",
+        "req": false,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000000,
+        "default": 1
+      }
+    ]
+  },
+  {
+    "path": "/instances/gpu-fit",
+    "method": "GET",
+    "name": "Modelos compatíveis com GPU",
+    "params": [
+      {
+        "k": "instance",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "gpu_memory_mb",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 1
+      },
+      {
+        "k": "type",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "enum": ["language"],
+        "default": "language"
+      },
+      {
+        "k": "quant",
+        "loc": "query",
+        "req": false,
+        "type": "string",
+        "enum": ["fp16", "fp8", "int4"],
+        "default": "int4"
+      },
+      {
+        "k": "limit",
+        "loc": "query",
+        "req": false,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 50,
+        "default": 10
+      }
+    ]
+  },
+  {
+    "path": "/litellm_model_prices.json",
+    "method": "GET",
+    "name": "Abrir feed LiteLLM",
+    "params": [
+      {
+        "k": "mode",
+        "loc": "query",
+        "req": false,
+        "type": "string"
+      },
+      {
+        "k": "debug",
+        "loc": "query",
+        "req": false,
+        "type": "boolean"
+      }
+    ]
+  }
+]

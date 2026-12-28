@@ -1,0 +1,228 @@
+export const BASE = "https://ai.cloudprice.net/api/v1";
+export const arr = (v) => (Array.isArray(v) ? v : []);
+export const number = (v) => typeof v === "number" && Number.isFinite(v);
+export const nfmt = (v) =>
+  number(v)
+    ? v.toLocaleString("pt-BR", { maximumFractionDigits: 12 })
+    : "Não informado";
+export const money = (v, unit) =>
+  number(v) && typeof unit === "string" && unit.trim()
+    ? unit + " " + nfmt(v)
+    : "Não informado";
+export const modelName = (m) =>
+  m?.display_name || m?.name || m?.id || "Modelo sem nome";
+export const itemId = (v) => (typeof v === "string" ? v.trim() : "");
+export function endpoint(path, params = {}) {
+  if (
+    typeof path !== "string" ||
+    !path.startsWith("/") ||
+    path.startsWith("//") ||
+    /[?#\\]|(?:^|\/)\.\.(?:\/|$)/.test(path)
+  )
+    throw Error("Rota inválida");
+  const u = new URL(BASE + path);
+  for (const [k, v] of Object.entries(params))
+    if (v !== "" && v !== null && v !== undefined) u.searchParams.set(k, v);
+  return u;
+}
+export function buildRequest(op, raw = {}) {
+  let path = op.path,
+    q = {},
+    body = {};
+  for (const p of op.params) {
+    let v = String(raw[p.k] ?? "").trim();
+    if (v === "") {
+      if (p.req) throw Error("Campo obrigatório: " + p.k);
+      continue;
+    }
+    if (p.k === "currency") {
+      v = v.toUpperCase();
+      if (!/^[A-Z]{3}$/.test(v))
+        throw Error("Informe uma moeda com três letras (ex.: USD).");
+    }
+    if (p.type === "integer" || p.type === "number") {
+      const nv = Number(v);
+      if (
+        !Number.isFinite(nv) ||
+        (p.type === "integer" && !Number.isSafeInteger(nv)) ||
+        (p.minimum != null && nv < p.minimum) ||
+        (p.maximum != null && nv > p.maximum)
+      )
+        throw Error("Valor fora da faixa: " + p.k);
+      v = nv;
+    }
+    if (p.type === "boolean") {
+      if (v !== "true" && v !== "false") throw Error("Booleano inválido.");
+      v = v === "true";
+    }
+    if (p.enum && !p.enum.includes(v)) throw Error("Opção inválida: " + p.k);
+    if (
+      (p.maxLength && String(v).length > p.maxLength) ||
+      (p.minLength && String(v).length < p.minLength)
+    )
+      throw Error("Tamanho inválido: " + p.k);
+    if (["models", "ids", "with"].includes(p.k)) {
+      const ids = v.split(",").map((x) => x.trim());
+      const max = p.k === "with" ? 4 : op.path === "/models/resolve" ? 50 : 5;
+      if (
+        ids.some((x) => !x) ||
+        new Set(ids).size !== ids.length ||
+        ids.length > max
+      )
+        throw Error(
+          "Informe de 1 a " + max + " IDs distintos separados por vírgulas.",
+        );
+      v = op.method === "POST" ? ids : ids.join(",");
+    }
+    if (p.loc === "path") {
+      if (v === "." || v === "..") throw Error("Identificador inválido.");
+      path = path.replace("{" + p.k + "}", encodeURIComponent(v));
+    } else if (op.method === "POST") body[p.k] = v;
+    else q[p.k] = v;
+  }
+  if (op.path === "/instances/gpu-fit" && !q.instance && !q.gpu_memory_mb)
+    throw Error("Informe uma instância ou a memória da GPU em MB.");
+  if (
+    q.min_context !== undefined &&
+    q.max_context !== undefined &&
+    q.min_context > q.max_context
+  )
+    throw Error("O contexto máximo deve ser maior que o mínimo.");
+  return {
+    url: endpoint(path, q),
+    method: op.method,
+    body: op.method === "POST" ? body : null,
+  };
+}
+export async function request(req, { signal, fetcher = fetch } = {}) {
+  const options = {
+    method: req.method || "GET",
+    signal,
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    headers: { Accept: "application/json" },
+  };
+  if (req.body) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(req.body);
+  }
+  let r;
+  try {
+    r = await fetcher(req.url, options);
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    throw Error(
+      "Falha de conexão com a CloudPrice. Verifique a rede e tente novamente.",
+    );
+  }
+  if (!r.ok) {
+    const msgs = {
+      401: "A fonte exige autenticação para esta consulta.",
+      403: "Acesso restrito pela CloudPrice; nenhum plano foi contratado.",
+      404: "Recurso não encontrado.",
+      429: "Limite de consultas atingido. Aguarde antes de tentar novamente.",
+    };
+    let m = msgs[r.status] || "A fonte recusou a consulta.";
+    const retry = r.headers?.get("Retry-After");
+    if (retry && r.status === 429) m += " Retry-After: " + retry;
+    throw Error("HTTP " + r.status + " · " + m);
+  }
+  let data;
+  try {
+    data = await r.json();
+  } catch {
+    throw Error("Resposta inválida: a fonte não retornou JSON.");
+  }
+  if (!data || typeof data !== "object" || !Object.hasOwn(data, "data"))
+    throw Error("Formato inesperado na resposta da fonte.");
+  return {
+    data,
+    url: String(req.url),
+    method: options.method,
+    at: new Date().toISOString(),
+  };
+}
+export const rowsOf = (v) =>
+  arr(v).filter((x) => x && typeof x === "object" && !Array.isArray(x));
+export const nextCursor = (data) =>
+  data?.pagination?.has_next !== false &&
+  typeof data?.pagination?.next_token === "string" &&
+  data.pagination.next_token
+    ? data.pagination.next_token
+    : null;
+export function comparisonRows(data) {
+  return rowsOf(data?.models).flatMap((m) =>
+    rowsOf(m.prices_by_provider).flatMap((p) =>
+      rowsOf(p.prices).map((r) => ({
+        modelo: m.display_name || m.model_id,
+        id: m.model_id,
+        provedor: p.provider_name || p.provider_id,
+        região: p.region,
+        variante: r.provider_model_id,
+        dimensão: r.dimension,
+        preço: money(r.price, data.currency),
+        unidade: r.unit,
+        acima_de_tokens: r.above_tokens,
+        modo: r.pricing_mode,
+        vigência: r.effective_date,
+        fonte: r.source_id,
+      })),
+    ),
+  );
+}
+export function pricingRows(data) {
+  return rowsOf(data?.providers).flatMap((p) =>
+    rowsOf(p.tiers).flatMap((t) =>
+      rowsOf(t.regions).flatMap((z) =>
+        rowsOf(z.prices).map((r) => ({
+          provedor: p.provider_name || p.provider_id,
+          região: z.region,
+          tarifa: t.tier,
+          variante: r.provider_model_id,
+          dimensão: r.dimension,
+          preço: money(r.price, data.currency),
+          unidade: r.unit,
+          acima_de_tokens: r.above_tokens,
+          modo: r.pricing_mode,
+          vigência: r.effective_date,
+          fonte: r.source_id,
+        })),
+      ),
+    ),
+  );
+}
+const usageAliases = {
+  input_tokens: ["input", "input_tokens"],
+  output_tokens: ["output", "output_tokens"],
+  reasoning_tokens: ["reasoning", "reasoning_output", "reasoning_tokens"],
+  cache_read_tokens: ["cache_read", "cache_read_tokens"],
+  cache_write_tokens: [
+    "cache_write",
+    "cache_write_tokens",
+    "cache_write_5m",
+    "cache_write_1h",
+  ],
+  images: ["image", "images", "image_output", "output_image"],
+  audio_seconds: ["audio", "audio_seconds", "audio_input", "audio_output"],
+};
+export function certifiedCost(result, usage, currency) {
+  if (!result || !number(result.total_cost)) return "Indeterminado";
+  const breakdown = rowsOf(result.breakdown);
+  for (const [key, n] of Object.entries(usage || {})) {
+    const family =
+      usageAliases[key] ||
+      Object.values(usageAliases).find((a) => a.includes(key));
+    if (
+      n > 0 &&
+      family &&
+      !breakdown.some(
+        (x) =>
+          family.includes(x.dimension) &&
+          number(x.cost) &&
+          number(x.unit_price),
+      )
+    )
+      return "Indeterminado (tarifa ausente)";
+  }
+  return money(result.total_cost, currency);
+}
