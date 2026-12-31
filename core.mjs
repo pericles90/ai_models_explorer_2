@@ -52,6 +52,28 @@ export const providerCount = (m) =>
       : null;
 export const modelName = (m) =>
   m?.display_name || m?.name || m?.id || "Modelo sem nome";
+// Cores de canal dos cinco selecionados, fixas por posição na bancada.
+// A cor acompanha o modelo em card, pino da régua, dock, matriz e ofertas,
+// sempre com o nome junto, nunca como único sinal.
+export const CHANNEL_COLORS = ["#ff7a59", "#2ec4b6", "#e9c46a", "#6cb2f5", "#b79cff"];
+// Régua logarítmica fixa de preço, assinatura Atlas. O domínio é sempre o
+// mesmo, de 0,01 a 100 por 1M de tokens, para a posição ter significado
+// estável entre catálogo, card, dock e ficha. Valores fora do domínio são
+// presos às bordas e o número exato continua escrito ao lado.
+export const RULER_MIN = 0.01;
+export const RULER_MAX = 100;
+export const RULER_MEDIAN = 0.7;
+export function logScalePos(v) {
+  if (!number(v) || v <= 0) return null;
+  const lo = Math.log10(RULER_MIN);
+  const hi = Math.log10(RULER_MAX);
+  const pos = (Math.log10(v) - lo) / (hi - lo);
+  return Math.min(1, Math.max(0, pos));
+}
+export function priceRatio(input, output) {
+  if (!number(input) || !number(output) || input <= 0 || output < 0) return null;
+  return output / input;
+}
 export const itemId = (v) => (typeof v === "string" ? v.trim() : "");
 export function endpoint(path, params = {}) {
   if (
@@ -202,6 +224,11 @@ export function comparisonRows(data) {
         variante: r.provider_model_id,
         dimensão: r.dimension,
         preço: money(r.price, data.currency),
+        // Preço bruto numérico da fonte. A lógica de menor oferta usa este
+        // valor, nunca o texto já arredondado para exibição. Campos com
+        // sublinhado são internos e não viram coluna nas tabelas.
+        _preco_bruto: number(r.price) ? r.price : null,
+        _preco_exato: exactMoney(r.price, data.currency),
         unidade: r.unit,
         acima_de_tokens: r.above_tokens,
         modo: r.pricing_mode,
@@ -210,6 +237,34 @@ export function comparisonRows(data) {
       })),
     ),
   );
+}
+// Assinatura de condições de uma oferta. Só ofertas com a mesma assinatura
+// são comparáveis entre si.
+export const offerSignature = (r) =>
+  JSON.stringify([r.provedor, r.região, r.dimensão, r.unidade, r.acima_de_tokens, r.modo]);
+// Índices das ofertas com o menor preço bruto dentro da própria assinatura,
+// apenas quando há outro modelo nas mesmas condições. Comparar pelo texto
+// arredondado destacaria USD 100,10 e USD 100,40, ambos exibidos como
+// USD 100, como se fossem empate.
+export function bestOfferIndexes(rows) {
+  const groups = new Map();
+  rows.forEach((r, i) => {
+    const key = offerSignature(r);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(i);
+  });
+  const best = new Set();
+  for (const indexes of groups.values()) {
+    const models = new Set(indexes.map((i) => rows[i].id));
+    if (models.size < 2) continue;
+    const prices = indexes
+      .map((i) => rows[i]._preco_bruto)
+      .filter((v) => number(v));
+    if (!prices.length) continue;
+    const min = Math.min(...prices);
+    for (const i of indexes) if (rows[i]._preco_bruto === min) best.add(i);
+  }
+  return best;
 }
 export function pricingRows(data) {
   return rowsOf(data?.providers).flatMap((p) =>
@@ -222,6 +277,8 @@ export function pricingRows(data) {
           variante: r.provider_model_id,
           dimensão: r.dimension,
           preço: money(r.price, data.currency),
+          _preco_bruto: number(r.price) ? r.price : null,
+          _preco_exato: exactMoney(r.price, data.currency),
           unidade: r.unit,
           acima_de_tokens: r.above_tokens,
           modo: r.pricing_mode,
