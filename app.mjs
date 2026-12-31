@@ -12,6 +12,9 @@ import {
   exactMoney,
   pricingSummary,
   providerCount,
+  CHANNEL_COLORS,
+  logScalePos,
+  RULER_MEDIAN,
 } from "./core.mjs";
 import { $, el, btn, modelCard, renderResult } from "./render.mjs";
 
@@ -28,6 +31,8 @@ let viewMode = "grid";
 let currentArea = "catalog";
 let pendingFacets = {};
 let toastTimer;
+let currentDetailId = null;
+let restoringHistory = false;
 
 const labels = {
   id: "Identificador",
@@ -94,7 +99,8 @@ function toast(message) {
   toastTimer = setTimeout(() => (box.hidden = true), 3200);
 }
 
-function area(view, focus = false) {
+function area(view, focus = false, push = false) {
+  const changed = currentArea !== view;
   currentArea = view;
   for (const name of panels) {
     $("#" + name).hidden = name !== view;
@@ -104,7 +110,7 @@ function area(view, focus = false) {
     picks();
     renderSpecs();
   }
-  syncUrl();
+  syncUrl(push && changed);
   if (focus) $("#" + view + "Tab").focus();
 }
 
@@ -157,7 +163,7 @@ function catalogParams() {
   };
 }
 
-function syncUrl() {
+function syncUrl(push = false) {
   if (!ops.length) return;
   const values = { ...pendingFacets, ...formValues($("#filters")) };
   const params = new URLSearchParams();
@@ -167,8 +173,11 @@ function syncUrl() {
   if (viewMode !== "grid") params.set("view", viewMode);
   if (currentArea !== "catalog") params.set("tab", currentArea);
   if (selected.size) params.set("compare", [...selected.keys()].join(","));
+  if (currentDetailId) params.set("model", currentDetailId);
   const query = params.toString();
-  history.replaceState(null, "", query ? "?" + query : location.pathname);
+  const url = query ? "?" + query : location.pathname;
+  if (push && !restoringHistory) history.pushState(null, "", url);
+  else history.replaceState(null, "", url);
 }
 
 function activeFilterEntries() {
@@ -244,11 +253,53 @@ function clearFilters() {
   catalog();
 }
 
+const channelIndex = (id) => [...selected.keys()].indexOf(id);
 function card(model) {
-  return modelCard(model, toggle, details, selected.has(model.id), toast);
+  return modelCard(model, toggle, details, selected.has(model.id), toast, channelIndex(model.id));
+}
+function renderRuler() {
+  const host = $("#priceRuler");
+  if (!host) return;
+  host.replaceChildren();
+  const axis = el("i", undefined, "rulerAxis");
+  host.append(axis);
+  const bins = new Map();
+  for (const model of items) {
+    const pos = logScalePos(pricingSummary(model).min_input_per_1m);
+    if (pos === null) continue;
+    const bin = Math.round(pos * 40) / 40;
+    bins.set(bin, (bins.get(bin) || 0) + 1);
+  }
+  const max = Math.max(1, ...bins.values());
+  for (const [pos, count] of bins) {
+    const bar = el("i", undefined, "rulerBar");
+    bar.style.left = pos * 100 + "%";
+    bar.style.height = 8 + (count / max) * 42 + "px";
+    bar.title = count + (count === 1 ? " modelo exibido" : " modelos exibidos") + " nesta faixa";
+    host.append(bar);
+  }
+  const median = el("i", undefined, "rulerMedian");
+  median.style.left = logScalePos(RULER_MEDIAN) * 100 + "%";
+  host.append(median);
+  [...selected.values()].forEach((model, i) => {
+    const pos = logScalePos(pricingSummary(model).min_input_per_1m);
+    if (pos === null) return;
+    const pin = el("i", undefined, "rulerPin");
+    pin.style.left = pos * 100 + "%";
+    pin.style.setProperty("--channel", CHANNEL_COLORS[i % CHANNEL_COLORS.length]);
+    pin.title = modelName(model);
+    host.append(pin);
+  });
+  host.setAttribute(
+    "aria-label",
+    "Régua logarítmica de preço de 0,01 a 100 por 1M de tokens. " +
+      items.length + " modelos exibidos, " + selected.size + " selecionados com pino colorido. " +
+      "Mediana do catálogo perto de 0,70.",
+  );
 }
 
 function renderCatalog() {
+  renderRuler();
   const host = $("#cards");
   host.setAttribute("aria-busy", "false");
   if (!items.length) {
@@ -324,6 +375,9 @@ function catalogTable() {
     const pick = btn(selected.has(model.id) ? "Remover da comparação" : "Comparar", () =>
       toggle(model),
     );
+    if (selected.has(model.id)) {
+      row.style.boxShadow = "inset 4px 0 0 " + CHANNEL_COLORS[channelIndex(model.id) % CHANNEL_COLORS.length];
+    }
     pick.dataset.model = model.id;
     pick.setAttribute("aria-pressed", String(selected.has(model.id)));
     pick.setAttribute(
@@ -378,8 +432,18 @@ function toggle(model) {
     button.setAttribute("aria-pressed", String(yes));
   }
   for (const cardEl of document.querySelectorAll("[data-card-id]")) {
-    cardEl.classList.toggle("selected", selected.has(cardEl.dataset.cardId));
+    const yes = selected.has(cardEl.dataset.cardId);
+    cardEl.classList.toggle("selected", yes);
+    if (yes) {
+      const i = channelIndex(cardEl.dataset.cardId);
+      cardEl.dataset.channel = String(i);
+      cardEl.style.setProperty("--channel", CHANNEL_COLORS[i % CHANNEL_COLORS.length]);
+    } else {
+      delete cardEl.dataset.channel;
+      cardEl.style.removeProperty("--channel");
+    }
   }
+  renderRuler();
   picks();
   renderSpecs();
   syncUrl();
@@ -390,8 +454,10 @@ function picks() {
   $("#statSelected").textContent = selected.size + " de 5";
   const dest = $("#picks");
   dest.replaceChildren(
-    ...[...selected.values()].map((model) => {
+    ...[...selected.values()].map((model, i) => {
       const button = btn(modelName(model) + " ×", () => toggle(model));
+      button.className = "traySlot";
+      button.style.setProperty("--channel", CHANNEL_COLORS[i % CHANNEL_COLORS.length]);
       button.setAttribute("aria-label", "Remover " + modelName(model) + " da comparação");
       return button;
     }),
@@ -417,13 +483,30 @@ function picks() {
     selected.size < 2
       ? "Selecione mais um para comparar."
       : "Pronto para comparar ofertas e especificações.";
-  $("#trayPicks").replaceChildren(
-    ...[...selected.values()].map((model) => {
-      const button = btn(modelName(model) + " ×", () => toggle(model));
-      button.setAttribute("aria-label", "Remover " + modelName(model) + " da comparação");
-      return button;
-    }),
-  );
+  const slotsHost = $("#trayPicks");
+  slotsHost.replaceChildren();
+  [...selected.values()].forEach((model, i) => {
+    const button = btn("", () => toggle(model));
+    button.className = "traySlot";
+    button.style.setProperty("--channel", CHANNEL_COLORS[i % CHANNEL_COLORS.length]);
+    button.setAttribute("aria-label", "Remover " + modelName(model) + " da comparação");
+    button.append(el("i"), document.createTextNode(modelName(model) + " ×"));
+    slotsHost.append(button);
+  });
+  for (let i = selected.size; i < 5; i++) {
+    slotsHost.append(el("span", "Vaga " + (i + 1), "traySlotEmpty"));
+  }
+  const trayRuler = $("#trayRuler");
+  trayRuler.replaceChildren();
+  [...selected.values()].forEach((model, i) => {
+    const pos = logScalePos(pricingSummary(model).min_input_per_1m);
+    if (pos === null) return;
+    const pin = el("i");
+    pin.style.left = pos * 100 + "%";
+    pin.style.setProperty("--channel", CHANNEL_COLORS[i % CHANNEL_COLORS.length]);
+    pin.title = modelName(model);
+    trayRuler.append(pin);
+  });
   $("#trayCompare").disabled = selected.size < 2;
   $("#trayCost").disabled = !selected.size;
 }
@@ -472,11 +555,13 @@ function renderSpecs() {
   const first = el("th", "Especificação");
   first.scope = "col";
   head.append(first);
-  for (const model of models) {
+  models.forEach((model, i) => {
     const th = el("th", modelName(model));
     th.scope = "col";
+    th.className = "channelHead";
+    th.style.setProperty("--channel", CHANNEL_COLORS[i % CHANNEL_COLORS.length]);
     head.append(th);
-  }
+  });
   const body = table.createTBody();
   for (const [label, key] of [
     ["Criador", "creator"],
@@ -644,8 +729,10 @@ function options() {
   );
 }
 
-function details(model) {
+function details(model, push = true) {
   const dialog = $("#detail");
+  currentDetailId = model.id;
+  syncUrl(push);
   $("#dialogTitle").textContent = modelName(model);
   const body = $("#detailContent");
   body.replaceChildren();
@@ -690,7 +777,14 @@ function details(model) {
       include: "pricing",
       currency: filters.currency,
     }),
-    (payload) => renderResult(out, payload, operation, openOp),
+    (payload) => {
+      const data = payload.data.data;
+      if (data?.display_name || data?.name) {
+        $("#dialogTitle").textContent = modelName(data);
+        if (selected.has(model.id)) selected.set(model.id, { ...selected.get(model.id), ...data });
+      }
+      renderResult(out, payload, operation, openOp);
+    },
     (error) => {
       fail(out, error);
       out.append(btn("Tentar novamente", () => details(model)));
@@ -916,6 +1010,81 @@ function populateOperations() {
   }
 }
 
+// Paleta de comandos: Ctrl K ou Cmd K abre de verdade, com modelos
+// exibidos, ações e as 21 operações. Enter executa, setas navegam.
+let paletteItems = [];
+let paletteActive = 0;
+function paletteCommands() {
+  const commands = [
+    { label: "Ir para o catálogo", hint: "Área", run: () => area("catalog", false, true) },
+    { label: "Ir para a comparação", hint: "Área", run: () => area("compare", false, true) },
+    { label: "Ir para as consultas da API", hint: "Área", run: () => area("work", false, true) },
+    { label: "Ver em cards", hint: "Visão", run: () => { area("catalog", false, true); setView("grid"); } },
+    { label: "Ver em tabela densa", hint: "Visão", run: () => { area("catalog", false, true); setView("table"); } },
+    { label: "Limpar filtros", hint: "Ação", run: () => { area("catalog", false, true); clearFilters(); } },
+    { label: "Comparar ofertas dos selecionados", hint: "Ação", run: () => { area("compare", false, true); compare(); } },
+    { label: "Estimar custo dos selecionados", hint: "Ação", run: () => openOp("/calculate", { models: [...selected.keys()].join(","), input_tokens: 1000, output_tokens: 500, currency: filters.currency }) },
+  ];
+  const seen = new Set();
+  for (const model of [...selected.values(), ...items]) {
+    if (!model?.id || seen.has(model.id)) continue;
+    seen.add(model.id);
+    commands.push({
+      label: modelName(model),
+      hint: "Abrir ficha",
+      search: (modelName(model) + " " + model.id + " " + (model.creator || "")).toLowerCase(),
+      run: () => details(model),
+    });
+  }
+  for (const operation of ops) {
+    commands.push({
+      label: operation.name,
+      hint: "Operação " + operation.method,
+      search: (operation.name + " " + operation.path).toLowerCase(),
+      run: () => openOp(operation.path, {}, false, operation.method),
+    });
+  }
+  return commands;
+}
+function renderPalette() {
+  const query = $("#paletteInput").value.trim().toLowerCase();
+  const all = paletteCommands();
+  paletteItems = (query
+    ? all.filter((c) => (c.search || c.label.toLowerCase()).includes(query))
+    : all
+  ).slice(0, 30);
+  paletteActive = Math.min(paletteActive, Math.max(0, paletteItems.length - 1));
+  const host = $("#paletteList");
+  if (!paletteItems.length) {
+    host.replaceChildren(el("p", "Nenhum comando para este texto.", "paletteEmpty"));
+    return;
+  }
+  host.replaceChildren(
+    ...paletteItems.map((command, i) => {
+      const button = btn("", () => runPalette(i));
+      button.className = "paletteItem";
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", String(i === paletteActive));
+      button.append(el("span", command.label), el("small", command.hint));
+      return button;
+    }),
+  );
+}
+function runPalette(index) {
+  const command = paletteItems[index];
+  if (!command) return;
+  $("#palette").close();
+  command.run();
+}
+function openPalette() {
+  const dialog = $("#palette");
+  paletteActive = 0;
+  $("#paletteInput").value = "";
+  renderPalette();
+  if (!dialog.open) dialog.showModal();
+  $("#paletteInput").focus();
+}
+
 function restoreFromUrl() {
   const params = new URLSearchParams(location.search);
   if (params.get("q")) $("#query").value = params.get("q");
@@ -943,7 +1112,7 @@ function restoreFromUrl() {
     .slice(0, 5);
   for (const id of compareIds) selected.set(id, { id, display_name: id });
   updateClearQuery();
-  return compareIds;
+  return { compareIds, modelId: params.get("model") };
 }
 
 function restoreSelectedModels(ids) {
@@ -973,11 +1142,11 @@ async function init() {
   ops = await response.json();
   populateOperations();
 
-  const compareIds = restoreFromUrl();
+  const { compareIds, modelId: restoreModelId } = restoreFromUrl();
 
-  $("#catalogTab").onclick = () => area("catalog");
-  $("#compareTab").onclick = () => area("compare");
-  $("#workTab").onclick = () => area("work");
+  $("#catalogTab").onclick = () => area("catalog", false, true);
+  $("#compareTab").onclick = () => area("compare", false, true);
+  $("#workTab").onclick = () => area("work", false, true);
   $("#runCompare").onclick = compare;
   const estimate = () =>
     openOp("/calculate", {
@@ -989,7 +1158,7 @@ async function init() {
   $("#calcSelection").onclick = estimate;
   $("#trayCost").onclick = estimate;
   $("#trayCompare").onclick = () => {
-    area("compare");
+    area("compare", false, true);
     compare();
   };
   $("#clearSelection").onclick = () => {
@@ -1026,7 +1195,46 @@ async function init() {
   $("#more").onclick = () => catalog(true);
   $("#retry").onclick = () => catalog(catalogFailure);
   $("#close").onclick = () => $("#detail").close();
-  $("#detail").onclose = () => stop("detail");
+  $("#detail").onclose = () => {
+    stop("detail");
+    if (currentDetailId && !restoringHistory) {
+      currentDetailId = null;
+      syncUrl();
+    }
+  };
+  $("#mobileSearch").onclick = openPalette;
+  $("#paletteInput").addEventListener("input", () => { paletteActive = 0; renderPalette(); });
+  $("#paletteInput").addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      paletteActive = event.key === "ArrowDown"
+        ? Math.min(paletteActive + 1, paletteItems.length - 1)
+        : Math.max(paletteActive - 1, 0);
+      renderPalette();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      runPalette(paletteActive);
+    }
+  });
+  window.addEventListener("scroll", () => {
+    document.body.classList.toggle("scrolled", window.scrollY > 120);
+  }, { passive: true });
+  window.addEventListener("popstate", () => {
+    restoringHistory = true;
+    const params = new URLSearchParams(location.search);
+    const tab = params.get("tab");
+    area(panels.includes(tab) ? tab : "catalog");
+    const modelId = params.get("model");
+    const dialog = $("#detail");
+    if (modelId && modelId !== currentDetailId) {
+      const known = selected.get(modelId) || items.find((m) => m.id === modelId) || { id: modelId, display_name: modelId };
+      details(known, false);
+    } else if (!modelId && dialog.open) {
+      currentDetailId = null;
+      dialog.close();
+    }
+    restoringHistory = false;
+  });
   $("#gridView").onclick = () => setView("grid");
   $("#tableView").onclick = () => setView("table");
   $("#clearQuery").onclick = () => {
@@ -1046,9 +1254,7 @@ async function init() {
   document.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
-      area("catalog");
-      $("#query").focus();
-      $("#query").select();
+      openPalette();
     }
     if (event.key === "Escape") hideSuggestions();
   });
@@ -1107,6 +1313,10 @@ async function init() {
   if (Object.keys(pendingFacets).length) options();
   await catalog();
   restoreSelectedModels(compareIds);
+  if (restoreModelId) {
+    const known = selected.get(restoreModelId) || items.find((m) => m.id === restoreModelId) || { id: restoreModelId, display_name: restoreModelId };
+    details(known, false);
+  }
 }
 
 function setView(mode) {

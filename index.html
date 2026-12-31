@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
+    <div class="aurora" aria-hidden="true"></div>
     <a class="skip" href="#main">Pular para o conteúdo</a>
     <header>
       <div class="wrap mast">
@@ -24,6 +25,11 @@
           <span>AI Models Explorer</span>
           <strong>02</strong>
         </a>
+        <nav class="tabs" aria-label="Áreas">
+          <button type="button" id="catalogTab" aria-pressed="true">Catálogo</button>
+          <button type="button" id="compareTab" aria-pressed="false">Comparar (0)</button>
+          <button type="button" id="workTab" aria-pressed="false">Consultas</button>
+        </nav>
         <div class="mastLinks">
           <a
             href="https://github.com/pericles90/ai_models_explorer_2"
@@ -45,7 +51,7 @@
     <main id="main" class="wrap">
       <section class="hero" aria-labelledby="pageTitle">
         <div>
-          <p class="kicker">INTELIGÊNCIA ARTIFICIAL / CATÁLOGO COMPARÁVEL</p>
+          <p class="kicker">CATÁLOGO COMPARÁVEL / RÉGUA DE PREÇO</p>
           <h1 id="pageTitle">Atlas de modelos<span>.</span></h1>
           <p class="lead">
             Triagem rápida por contexto, capacidades e preço. Comparação
@@ -68,12 +74,6 @@
           </div>
         </dl>
       </section>
-
-      <nav class="tabs" aria-label="Áreas">
-        <button type="button" id="catalogTab" aria-pressed="true">Catálogo</button>
-        <button type="button" id="compareTab" aria-pressed="false">Comparar (0)</button>
-        <button type="button" id="workTab" aria-pressed="false">Consultas da API</button>
-      </nav>
 
       <section id="catalog" aria-label="Catálogo de modelos">
         <form id="filters" class="toolbar" autocomplete="off">
@@ -175,6 +175,18 @@
 
         <div id="activeFilters" class="activeFilters" aria-label="Filtros ativos"></div>
 
+        <section class="rulerPanel" aria-label="Régua logarítmica de preço">
+          <div class="rulerHead">
+            <strong>Régua de preço</strong>
+            <span>Menor entrada retornada por 1M de tokens, escala logarítmica fixa de 0,01 a 100. Triagem apenas: mínimos podem vir de provedores ou regiões diferentes.</span>
+          </div>
+          <div id="priceRuler" class="priceRuler" role="img" aria-label="Distribuição dos modelos exibidos na régua logarítmica de preço, com pinos dos selecionados"></div>
+          <div class="rulerScale" aria-hidden="true">
+            <span>0,01</span><span>0,1</span><span>1</span><span>10</span><span>100</span>
+          </div>
+          <p class="rulerNote">Barras: modelos exibidos nesta página. Linha clara: mediana do catálogo, cerca de 0,70. Pinos coloridos: selecionados, com nome no dock de comparação.</p>
+        </section>
+
         <div class="sectionHead">
           <div>
             <h2>Modelos</h2>
@@ -258,6 +270,12 @@
         <div id="detailContent"></div>
       </dialog>
 
+      <dialog id="palette" class="palette" aria-label="Paleta de comandos">
+        <label class="paletteLabel" for="paletteInput">Buscar modelos, ações e operações</label>
+        <input id="paletteInput" type="search" placeholder="Digite para filtrar. Enter executa, Esc fecha" autocomplete="off" />
+        <div id="paletteList" class="paletteList" role="listbox" aria-label="Comandos"></div>
+      </dialog>
+
       <footer>
         <strong>AI Models Explorer 2</strong>
         <span>
@@ -275,7 +293,7 @@
           <strong id="trayTitle">0 selecionados</strong>
           <span id="trayHint">Selecione mais um para comparar.</span>
         </div>
-        <div id="trayPicks" class="trayPicks"></div>
+        <div class="trayMain"><div id="trayPicks" class="trayPicks" aria-label="Cinco vagas de comparação"></div><div id="trayRuler" class="trayRuler" aria-hidden="true"></div></div>
         <div class="trayActions">
           <button id="trayCost" type="button">Estimar custo</button>
           <button id="trayCompare" class="primary" type="button">Comparar agora</button>
@@ -283,6 +301,7 @@
       </div>
     </aside>
 
+    <button id="mobileSearch" class="mobileSearch" type="button" aria-label="Abrir busca e comandos">⌕</button>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script type="module" src="./app.mjs"></script>
   </body>

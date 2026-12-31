@@ -15,6 +15,10 @@ import {
   compact,
   pricingSummary,
   providerCount,
+  logScalePos,
+  priceRatio,
+  bestOfferIndexes,
+  CHANNEL_COLORS,
 } from "../core.mjs";
 const ops = JSON.parse(
   await readFile(new URL("../operations.json", import.meta.url)),
@@ -274,4 +278,63 @@ test("Resumo de preços da API atual e formato compacto", () => {
   assert.equal(pricingSummary({ pricing: { min_input_per_1m: 1 } }).min_input_per_1m, 1);
   assert.match(compact(1000000), /mi/);
   assert.equal(compact(null), "Não informado");
+});
+
+test("Menor oferta usa preço bruto, não texto arredondado", () => {
+  // Regressão: USD 100,10 e USD 100,40 exibem ambos USD 100, mas só o
+  // menor bruto pode ser destacado nas mesmas condições.
+  const offer = (price) => ({
+    provider_name: "X",
+    region: "br",
+    prices: [
+      {
+        provider_model_id: "v",
+        dimension: "input",
+        price,
+        unit: "tokens / 1M",
+        above_tokens: 0,
+        pricing_mode: null,
+      },
+    ],
+  });
+  const rows = comparisonRows({
+    currency: "USD",
+    models: [
+      { model_id: "a", display_name: "A", prices_by_provider: [offer(100.1)] },
+      { model_id: "b", display_name: "B", prices_by_provider: [offer(100.4)] },
+    ],
+  });
+  assert.equal(rows[0].preço, "USD 100");
+  assert.equal(rows[1].preço, "USD 100");
+  assert.equal(rows[0]._preco_bruto, 100.1);
+  assert.equal(rows[1]._preco_bruto, 100.4);
+  assert.equal(rows[0]._preco_exato, "USD 100,1");
+  assert.deepEqual([...bestOfferIndexes(rows)], [0]);
+  // Condições diferentes não destacam nada.
+  const other = comparisonRows({
+    currency: "USD",
+    models: [
+      { model_id: "a", prices_by_provider: [offer(100.1)] },
+      {
+        model_id: "b",
+        prices_by_provider: [{ ...offer(90), region: "eu" }],
+      },
+    ],
+  });
+  assert.equal(bestOfferIndexes(other).size, 0);
+});
+
+test("Régua logarítmica fixa e razão de preço", () => {
+  assert.equal(logScalePos(0.01), 0);
+  assert.equal(logScalePos(100), 1);
+  assert.equal(logScalePos(1), 0.5);
+  assert.equal(logScalePos(0.000011), 0);
+  assert.equal(logScalePos(200), 1);
+  assert.equal(logScalePos(null), null);
+  assert.equal(logScalePos(0), null);
+  assert.ok(logScalePos(0.7) > 0.44 && logScalePos(0.7) < 0.47);
+  assert.equal(priceRatio(2, 10), 5);
+  assert.equal(priceRatio(null, 10), null);
+  assert.equal(priceRatio(0, 10), null);
+  assert.equal(CHANNEL_COLORS.length, 5);
 });

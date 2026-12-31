@@ -12,6 +12,12 @@ import {
   compact,
   pricingSummary,
   providerCount,
+  CHANNEL_COLORS,
+  logScalePos,
+  priceRatio,
+  RULER_MEDIAN,
+  offerSignature,
+  bestOfferIndexes,
 } from "./core.mjs";
 export const $ = (s) => document.querySelector(s);
 export function el(tag, txt, cls) {
@@ -47,7 +53,10 @@ export function raw(title, obj) {
 }
 export function table(rows) {
   if (!rows.length) return el("p", "Nenhum registro retornado.", "muted");
-  const cols = [...new Set(rows.flatMap(Object.keys))];
+  // Campos internos com sublinhado, como o preço bruto, não viram coluna.
+  const cols = [...new Set(rows.flatMap(Object.keys))].filter(
+    (k) => !k.startsWith("_"),
+  );
   const t = el("table"),
     thead = t.createTHead(),
     hr = thead.insertRow();
@@ -63,7 +72,15 @@ export function table(rows) {
       const td = tr.insertCell(),
         v = row[c];
       if (v && typeof v === "object") td.append(raw("Detalhes", v));
-      else td.textContent = txt(v);
+      else {
+        td.textContent = txt(v);
+        if (number(v)) td.dataset.numeric = "true";
+        // Valor exato acessível sem hover: título e texto para leitor de tela.
+        if (c === "preço" && row._preco_exato && row._preco_exato !== v) {
+          td.title = "Valor exato da fonte: " + row._preco_exato;
+          td.append(el("span", " (valor exato: " + row._preco_exato + ")", "srOnly"));
+        }
+      }
     }
   }
   const sc = el("div", undefined, "scroll");
@@ -137,16 +154,85 @@ export function modelMetrics(m) {
   ]) {
     const r = el("div", undefined, cls || undefined);
     const dd = el("dd", v);
-    if (title) dd.title = title;
+    if (title) {
+      dd.title = title;
+      dd.append(el("span", " (" + title + ")", "srOnly"));
+    }
     r.append(el("dt", key), dd);
     dl.append(r);
   }
   return dl;
 }
-export function modelCard(m, compare, detail, selected, notify) {
+// Dumbbell de entrada e saída sobre a régua logarítmica fixa. Círculo cheio
+// é entrada, anel é saída, para não depender só de cor. A distância entre os
+// pontos é a razão de preço, também escrita ao lado.
+export function priceDumbbell(m, large = false) {
+  const price = pricingSummary(m);
+  const currency = price.currency || m.pricing?.currency;
+  const input = price.min_input_per_1m;
+  const output = price.min_output_per_1m;
+  const inPos = logScalePos(input);
+  const outPos = logScalePos(output);
+  const ratio = priceRatio(input, output);
+  const wrap = el("div", undefined, "dumbbell" + (large ? " dumbbellLarge" : ""));
+  const track = el("div", undefined, "dumbbellTrack");
+  track.setAttribute("aria-hidden", "true");
+  for (const decade of [0.01, 0.1, 1, 10, 100]) {
+    const tick = el("i", undefined, "dumbbellTick");
+    tick.style.left = logScalePos(decade) * 100 + "%";
+    track.append(tick);
+  }
+  const median = el("i", undefined, "dumbbellMedian");
+  median.style.left = logScalePos(RULER_MEDIAN) * 100 + "%";
+  median.title = "Mediana do catálogo";
+  track.append(median);
+  if (inPos !== null && outPos !== null) {
+    const bar = el("i", undefined, "dumbbellBar");
+    bar.style.left = Math.min(inPos, outPos) * 100 + "%";
+    bar.style.width = Math.abs(outPos - inPos) * 100 + "%";
+    track.append(bar);
+  }
+  if (inPos !== null) {
+    const dot = el("i", undefined, "dumbbellDot in");
+    dot.style.left = inPos * 100 + "%";
+    track.append(dot);
+  }
+  if (outPos !== null) {
+    const dot = el("i", undefined, "dumbbellDot out");
+    dot.style.left = outPos * 100 + "%";
+    track.append(dot);
+  }
+  const caption = el("p", undefined, "dumbbellCaption");
+  if (inPos === null && outPos === null) {
+    caption.textContent = "Sem preço mínimo retornado para posicionar na régua.";
+  } else {
+    const parts = [];
+    if (inPos !== null) parts.push("entrada " + money(input, currency));
+    if (outPos !== null) parts.push("saída " + money(output, currency));
+    caption.textContent =
+      parts.join(" · ") +
+      (ratio !== null
+        ? " · saída " + nfmt(Math.round(ratio * 10) / 10) + "× a entrada"
+        : "") +
+      " por 1M, na régua de 0,01 a 100";
+  }
+  wrap.setAttribute("role", "img");
+  wrap.setAttribute(
+    "aria-label",
+    "Posição de preço de " + modelName(m) + " na régua logarítmica. " + caption.textContent +
+      ". Menores valores retornados, podem vir de provedores ou regiões diferentes.",
+  );
+  wrap.append(track, caption);
+  return wrap;
+}
+export function modelCard(m, compare, detail, selected, notify, channel = -1) {
   const name = modelName(m);
   const n = el("article", undefined, "card" + (selected ? " selected" : ""));
   n.dataset.cardId = m.id;
+  if (selected && channel >= 0) {
+    n.style.setProperty("--channel", CHANNEL_COLORS[channel % CHANNEL_COLORS.length]);
+    n.dataset.channel = String(channel);
+  }
   const top = el("div", undefined, "cardTop");
   const mark = el("span", String(m.creator || "?").slice(0, 1), "creatorMark");
   mark.setAttribute("aria-hidden", "true");
@@ -182,6 +268,7 @@ export function modelCard(m, compare, detail, selected, notify) {
     idRow,
     el("p", m.description || "Descrição não informada pela fonte.", "description"),
     modelChips(m),
+    priceDumbbell(m),
     modelMetrics(m),
     ctr,
   );
@@ -192,7 +279,13 @@ export function modelSummary(m) {
   box.append(
     el("p", m.description || "Descrição não informada pela fonte.", "description"),
     modelChips(m),
+    priceDumbbell(m, true),
     modelMetrics(m),
+    el(
+      "p",
+      "Preços mínimos retornados por 1 milhão de tokens. Entrada e saída podem vir de provedores ou regiões diferentes, então a posição na régua é triagem, não oferta fechada.",
+      "muted cautionNote",
+    ),
   );
   return box;
 }
@@ -288,7 +381,9 @@ export function renderResult(host, p, op, go, more) {
           "notice",
         ),
       );
-    for (const r of rows) {
+    const bestIndexes = bestOfferIndexes(rows);
+    const channelOf = new Map([...byId.keys()].map((id, i) => [id, i]));
+    rows.forEach((r, index) => {
       const sig = [
         r.provedor,
         r.região,
@@ -297,19 +392,30 @@ export function renderResult(host, p, op, go, more) {
         r.acima_de_tokens,
         r.modo,
       ];
-      const key = JSON.stringify(sig);
+      const key = offerSignature(r);
       if (!offers.has(key)) offers.set(key, { sig, values: new Map() });
       const v = offers.get(key).values;
       if (!v.has(r.id)) v.set(r.id, []);
-      const numeric = Number(String(r.preço).match(/[\d.,]+/)?.[0].replaceAll(".", "").replace(",", "."));
-      v.get(r.id).push({ text: r.preço + (r.variante ? " (" + r.variante + ")" : ""), numeric });
-    }
+      v.get(r.id).push({
+        text: r.preço + (r.variante ? " (" + r.variante + ")" : ""),
+        exact: r._preco_exato,
+        best: bestIndexes.has(index),
+      });
+    });
     if (offers.size) {
       const t = el("table"),
         head = t.createTHead().insertRow();
-      for (const key of ["Condições da oferta", ...byId.values()]) {
-        const th = el("th", key);
+      const firstHead = el("th", "Condições da oferta");
+      firstHead.scope = "col";
+      head.append(firstHead);
+      for (const [id, name] of byId) {
+        const th = el("th", name);
         th.scope = "col";
+        th.className = "channelHead";
+        th.style.setProperty(
+          "--channel",
+          CHANNEL_COLORS[channelOf.get(id) % CHANNEL_COLORS.length],
+        );
         head.append(th);
       }
       const tbody = t.createTBody();
@@ -326,17 +432,29 @@ export function renderResult(host, p, op, go, more) {
         tr.insertCell().textContent = o.sig
           .map((v, i) => labels[i] + ": " + txt(v))
           .join(" · ");
-        const comparable = [...o.values.values()]
-          .map((vals) => Math.min(...vals.map((x) => x.numeric).filter(Number.isFinite)))
-          .filter(Number.isFinite);
-        const best = comparable.length > 1 ? Math.min(...comparable) : null;
         for (const id of byId.keys()) {
           const cell = tr.insertCell();
           const vals = o.values.get(id) || [];
-          cell.textContent = vals.map((x) => x.text).join("; ") || "Sem oferta correspondente";
-          if (best !== null && vals.some((x) => x.numeric === best)) {
+          if (!vals.length) {
+            cell.textContent = "Sem oferta correspondente";
+            continue;
+          }
+          cell.textContent = vals.map((x) => x.text).join("; ");
+          const exacts = vals
+            .filter((x) => x.exact && !x.text.startsWith(x.exact))
+            .map((x) => x.exact);
+          if (exacts.length) {
+            cell.title = "Valor exato da fonte: " + exacts.join("; ");
+            cell.append(
+              el("span", " (valor exato: " + exacts.join("; ") + ")", "srOnly"),
+            );
+          }
+          if (vals.some((x) => x.best)) {
             cell.className = "best";
-            cell.title = "Menor valor nestas mesmas condições de provedor, região, dimensão, unidade e faixa";
+            cell.title =
+              "Menor valor nestas mesmas condições de provedor, região, dimensão, unidade e faixa" +
+              (exacts.length ? ". Valor exato da fonte: " + exacts.join("; ") : "");
+            cell.append(el("span", " Menor nestas condições.", "srOnly"));
           }
         }
       }
@@ -346,7 +464,7 @@ export function renderResult(host, p, op, go, more) {
       sc.setAttribute("aria-label", "Matriz de ofertas comparáveis");
       sc.append(t);
       host.append(
-        el("p", "Destaque verde apenas quando há outro modelo nas mesmas condições de provedor, região, dimensão, unidade e faixa.", "muted"),
+        el("p", "Destaque verde apenas quando há outro modelo nas mesmas condições de provedor, região, dimensão, unidade e faixa, calculado sobre o preço bruto da fonte.", "muted"),
         sc,
         el("h3", "Tarifas e fontes por modelo"),
         table(rows),
