@@ -9,6 +9,7 @@ import {
   number,
   compact,
   money,
+  exactMoney,
   pricingSummary,
   providerCount,
 } from "./core.mjs";
@@ -309,8 +310,12 @@ function catalogTable() {
     row.insertCell().textContent = number(model.max_output_tokens)
       ? compact(model.max_output_tokens)
       : "Não informado";
-    row.insertCell().textContent = money(price.min_input_per_1m, currency);
-    row.insertCell().textContent = money(price.min_output_per_1m, currency);
+    const inputCell = row.insertCell();
+    inputCell.textContent = money(price.min_input_per_1m, currency);
+    inputCell.title = "Valor exato da fonte: " + exactMoney(price.min_input_per_1m, currency);
+    const outputCell = row.insertCell();
+    outputCell.textContent = money(price.min_output_per_1m, currency);
+    outputCell.title = "Valor exato da fonte: " + exactMoney(price.min_output_per_1m, currency);
     const providers = providerCount(model);
     row.insertCell().textContent = providers === null ? "Não informado" : nfmt(providers);
     const actions = el("div", undefined, "controls");

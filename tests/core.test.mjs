@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   money,
+  exactMoney,
+  priceDecimals,
   buildRequest,
   request,
   nextCursor,
@@ -42,6 +44,30 @@ test("Nulo e zero; não presume unidade nem moeda", () => {
   assert.equal(money(null, "USD"), "Não informado");
   assert.equal(money(3, null), "Não informado");
   assert.equal(money("0", "USD"), "Não informado");
+});
+test("Categorias de arredondamento de preço por magnitude", () => {
+  // Resíduo de conversão some nas faixas caras.
+  assert.equal(money(19.99998, "USD"), "USD 20");
+  assert.equal(money(1.99997, "USD"), "USD 2");
+  assert.equal(money(50.00002, "USD"), "USD 50");
+  assert.equal(money(168, "USD"), "USD 168");
+  assert.equal(money(12.345, "USD"), "USD 12,35");
+  assert.equal(money(4.375, "USD"), "USD 4,375");
+  // Preços pequenos mantêm precisão, sem zerar nem distorcer.
+  assert.equal(money(0.695, "USD"), "USD 0,695");
+  assert.equal(money(0.042, "USD"), "USD 0,042");
+  assert.equal(money(0.0375, "USD"), "USD 0,0375");
+  assert.equal(money(0.0017, "USD"), "USD 0,0017");
+  assert.equal(money(0.000011, "USD"), "USD 0,000011");
+  assert.equal(money(0.5, "USD"), "USD 0,5");
+  // Valor exato continua disponível para o título.
+  assert.equal(exactMoney(19.99998, "USD"), "USD 19,99998");
+  assert.equal(priceDecimals(200), 0);
+  assert.equal(priceDecimals(20), 2);
+  assert.equal(priceDecimals(2), 3);
+  assert.equal(priceDecimals(0.2), 3);
+  assert.equal(priceDecimals(0.02), 4);
+  assert.equal(priceDecimals(0.002), 5);
 });
 test("Seletores, limites e parâmetros independentes", () => {
   const u = buildRequest(op("/models"), {
