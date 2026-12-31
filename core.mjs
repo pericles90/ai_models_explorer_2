@@ -5,7 +5,34 @@ export const nfmt = (v) =>
   number(v)
     ? v.toLocaleString("pt-BR", { maximumFractionDigits: 12 })
     : "Não informado";
+// Categorias de arredondamento por magnitude, definidas a partir da
+// distribuição real dos preços do catálogo: a maioria fica abaixo de 1 e
+// poucos valores carregam resíduo de conversão, como 19,99998. Casas
+// decimais fixas distorceriam os preços pequenos, então a precisão exibida
+// acompanha a faixa do valor. Ordenação, comparação e cálculo seguem com
+// o valor exato da fonte.
+export const priceDecimals = (v) => {
+  const a = Math.abs(v);
+  if (!a) return 0;
+  if (a >= 100) return 0;
+  if (a >= 10) return 2;
+  if (a >= 0.1) return 3;
+  if (a >= 0.01) return 4;
+  if (a >= 0.001) return 5;
+  return Math.max(6, 3 - Math.floor(Math.log10(a)));
+};
+export const pricefmt = (v) =>
+  number(v)
+    ? v.toLocaleString("pt-BR", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: priceDecimals(v),
+      })
+    : "Não informado";
 export const money = (v, unit) =>
+  number(v) && typeof unit === "string" && unit.trim()
+    ? unit + " " + pricefmt(v)
+    : "Não informado";
+export const exactMoney = (v, unit) =>
   number(v) && typeof unit === "string" && unit.trim()
     ? unit + " " + nfmt(v)
     : "Não informado";

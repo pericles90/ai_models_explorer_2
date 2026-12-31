@@ -153,3 +153,19 @@ Correções aplicadas:
 - Busca, filtros, ordenação, visão e comparação podem ser compartilhados por
   URL.
 - Loading, vazio e erro têm recuperação clara.
+
+## Arredondamento de preços por magnitude
+
+Análise feita em 31/12/2026 sobre os 2.068 modelos com preço da CloudPrice, totalizando 2.155 valores mínimos de entrada e saída por 1M de tokens. Mediana de USD 0,70, percentil 90 em USD 10, percentil 99 em USD 60 e máximo de USD 200. Mais da metade dos preços fica abaixo de USD 1, e 87,7% já têm no máximo 2 casas decimais. O ruído visual vem de uma minoria com resíduo de conversão, como 19,99998 e 1,99997, enquanto a outra ponta tem valores como 0,0017 e 0,000011.
+
+Casa decimal fixa não serve: 2 casas distorcem 157 valores em mais de 1% e zeram os preços abaixo de meio centavo. A regra adotada mantém a precisão conforme a faixa:
+
+- 100 ou mais: sem casas.
+- De 10 a 99,99: até 2 casas.
+- De 1 a 9,99: até 3 casas.
+- De 0,10 a 0,999: até 3 casas.
+- De 0,010 a 0,0999: até 4 casas.
+- De 0,0010 a 0,009999: até 5 casas.
+- Abaixo de 0,001: casas suficientes para ler o valor, sem notação científica.
+
+Zeros à direita são cortados. Aplicada aos valores reais, a regra muda a exibição de 66 valores, com maior erro visual de 0,047%. Ordenação, comparação e cálculo de custo continuam com o valor exato da fonte, que também fica no título ao passar o mouse sobre o preço. Por ser relativa à magnitude, a regra vale igual para USD, BRL, EUR e GBP.

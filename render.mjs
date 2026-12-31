@@ -4,6 +4,7 @@ import {
   number,
   nfmt,
   money,
+  exactMoney,
   modelName,
   comparisonRows,
   pricingRows,
@@ -127,8 +128,8 @@ export function modelMetrics(m) {
   const providers = providerCount(m);
   const dl = el("dl", undefined, "metrics");
   for (const [key, v, cls, title] of [
-    ["Entrada / 1M", money(price.min_input_per_1m, currency), "price", "Menor preço de entrada retornado, por 1 milhão de tokens"],
-    ["Saída / 1M", money(price.min_output_per_1m, currency), "price", "Menor preço de saída retornado, por 1 milhão de tokens"],
+    ["Entrada / 1M", money(price.min_input_per_1m, currency), "price", "Menor preço de entrada retornado, por 1 milhão de tokens. Valor exato da fonte: " + exactMoney(price.min_input_per_1m, currency)],
+    ["Saída / 1M", money(price.min_output_per_1m, currency), "price", "Menor preço de saída retornado, por 1 milhão de tokens. Valor exato da fonte: " + exactMoney(price.min_output_per_1m, currency)],
     ["Contexto", number(m.context_window) ? compact(m.context_window) : "Não informado", "", number(m.context_window) ? nfmt(m.context_window) + " tokens" : ""],
     ["Saída máxima", number(m.max_output_tokens) ? compact(m.max_output_tokens) : "Não informado", "", number(m.max_output_tokens) ? nfmt(m.max_output_tokens) + " tokens" : ""],
     ["Provedores", providers === null ? "Não informado" : nfmt(providers), "", ""],
