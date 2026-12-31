@@ -20,10 +20,13 @@ A abertura direta de `index.html` por `file://` não é recomendada, devido às 
 
 ## Explorar
 
-- Catálogo paginado (24 registros por consulta) com busca por nome, família e identificador, sugestões, filtros e ordenação. A próxima página é solicitada pelo usuário.
-- Ficha individual de cada modelo para investigar informações, preços, benchmarks e ofertas.
-- Comparação de dois a cinco modelos selecionados, preservando as condições comerciais das ofertas.
-- Consultas especializadas à API por formulário, inclusive cálculo de custos, provedores, benchmarks, modelos similares e infraestrutura. O feed LiteLLM tem acesso pelo link oficial, sem download ou armazenamento de uma cópia pelo explorador. Os cálculos são estimativas; o explorador não envia prompts para inferência, não contrata servidores e não realiza compras.
+- Catálogo paginado (24 registros por consulta) com busca por nome, família e identificador, autocomplete, buscas rápidas, filtros pesquisáveis por grupo, chips de filtros ativos, ordenação, moeda e alternância entre cards e tabela densa. A próxima página é solicitada pelo usuário.
+- Cards de triagem com descrição, modalidades, capacidades, contexto, saída máxima, provedores, lançamento e menores preços de entrada e saída por 1 milhão de tokens. Esses mínimos podem vir de provedores ou regiões diferentes e não substituem a comparação de ofertas.
+- Ficha individual de cada modelo com resumo, métricas, campos completos recolhidos e atalhos para preços, benchmarks, similares e infraestrutura.
+- Comparação de dois a cinco modelos com bandeja fixa de seleção, matriz de especificações e ofertas agrupadas por condições comerciais equivalentes. O menor valor só é destacado dentro da mesma assinatura de provedor, região, dimensão, unidade e faixa.
+- Estado compartilhável por URL: busca, filtros, ordenação, moeda, visão, aba e seleção de comparação podem ser restaurados por link.
+- Consultas especializadas à API agrupadas por tarefa, inclusive cálculo de custos, provedores, benchmarks, modelos similares e infraestrutura. O feed LiteLLM tem acesso pelo link oficial, sem download ou armazenamento de uma cópia pelo explorador. Os cálculos são estimativas; o explorador não envia prompts para inferência, não contrata servidores e não realiza compras.
+- A auditoria que motivou o redesign e os próximos passos de UX estão em [docs/ui-ux-analise.md](docs/ui-ux-analise.md).
 
 O catálogo não é um ranking absoluto de todos os modelos existentes. A cobertura depende do que a CloudPrice disponibiliza. A presença de um modelo no catálogo não garante sua disponibilidade em todas as regiões ou provedores.
 
