@@ -8,6 +8,9 @@ import {
   comparisonRows,
   pricingRows,
   certifiedCost,
+  compact,
+  pricingSummary,
+  providerCount,
 } from "./core.mjs";
 export const $ = (s) => document.querySelector(s);
 export function el(tag, txt, cls) {
@@ -64,6 +67,8 @@ export function table(rows) {
   }
   const sc = el("div", undefined, "scroll");
   sc.tabIndex = 0;
+  sc.setAttribute("role", "region");
+  sc.setAttribute("aria-label", "Tabela de resultados, role horizontalmente para ver todas as colunas");
   sc.append(t);
   return sc;
 }
@@ -90,53 +95,107 @@ export function meta(p) {
   );
   return n;
 }
-export function modelCard(m, compare, detail, selected) {
-  const n = el("article", undefined, "card");
-  n.append(
-    el(
-      "div",
-      (m.creator || "Criador não informado") +
-        " / " +
-        (m.type || "Tipo não informado"),
-      "mono",
-    ),
-    el("h3", modelName(m)),
-    el("div", m.id, "mono"),
-  );
-  const dl = el("dl");
-  for (const [key, v] of [
-    [
-      "Contexto",
-      number(m.context_window)
-        ? nfmt(m.context_window) + " tokens"
-        : "Não informado",
-    ],
-    [
-      "Entrada mín. / 1M tokens",
-      money(m.pricing?.min_input_per_1m, m.pricing?.currency),
-    ],
-    [
-      "Saída mín. / 1M tokens",
-      money(m.pricing?.min_output_per_1m, m.pricing?.currency),
-    ],
+
+const modalityLabels = {
+  text: "Texto", image: "Visão", audio: "Áudio", video: "Vídeo",
+  pdf: "PDF", file: "Arquivos", embedding: "Embeddings",
+};
+const capabilityLabels = {
+  reasoning: "Raciocínio", function_calling: "Ferramentas",
+  structured_outputs: "Saída estruturada", prompt_caching: "Cache de prompt",
+  web_search: "Busca web", computer_use: "Uso de computador",
+  code_execution: "Execução de código", file_search: "Busca em arquivos",
+  parallel_function_calling: "Ferramentas paralelas",
+};
+export function modelChips(m) {
+  const wrap = el("div", undefined, "chips");
+  const seen = new Set();
+  const add = (label, cls) => {
+    if (!label || seen.has(label) || wrap.childElementCount >= 6) return;
+    seen.add(label);
+    wrap.append(el("span", label, cls));
+  };
+  for (const x of arr(m.modalities?.input)) add(modalityLabels[x] || x, "chip");
+  for (const [k, v] of Object.entries(m.capabilities || {}))
+    if (v === true) add(capabilityLabels[k] || k.replaceAll("_", " "), "chip capability");
+  if (!wrap.childElementCount) wrap.append(el("span", "Capacidades não informadas", "chip"));
+  return wrap;
+}
+export function modelMetrics(m) {
+  const price = pricingSummary(m);
+  const currency = price.currency || m.pricing?.currency;
+  const providers = providerCount(m);
+  const dl = el("dl", undefined, "metrics");
+  for (const [key, v, cls, title] of [
+    ["Entrada / 1M", money(price.min_input_per_1m, currency), "price", "Menor preço de entrada retornado, por 1 milhão de tokens"],
+    ["Saída / 1M", money(price.min_output_per_1m, currency), "price", "Menor preço de saída retornado, por 1 milhão de tokens"],
+    ["Contexto", number(m.context_window) ? compact(m.context_window) : "Não informado", "", number(m.context_window) ? nfmt(m.context_window) + " tokens" : ""],
+    ["Saída máxima", number(m.max_output_tokens) ? compact(m.max_output_tokens) : "Não informado", "", number(m.max_output_tokens) ? nfmt(m.max_output_tokens) + " tokens" : ""],
+    ["Provedores", providers === null ? "Não informado" : nfmt(providers), "", ""],
+    ["Lançamento", m.release_date ? String(m.release_date).slice(0, 7) : "Não informado", "", m.release_date || ""],
   ]) {
-    const r = el("div");
-    r.append(el("dt", key), el("dd", v));
+    const r = el("div", undefined, cls || undefined);
+    const dd = el("dd", v);
+    if (title) dd.title = title;
+    r.append(el("dt", key), dd);
     dl.append(r);
   }
+  return dl;
+}
+export function modelCard(m, compare, detail, selected, notify) {
+  const name = modelName(m);
+  const n = el("article", undefined, "card" + (selected ? " selected" : ""));
+  n.dataset.cardId = m.id;
+  const top = el("div", undefined, "cardTop");
+  const mark = el("span", String(m.creator || "?").slice(0, 1), "creatorMark");
+  mark.setAttribute("aria-hidden", "true");
+  top.append(
+    mark,
+    el("span", [m.creator, m.family, m.type].filter(Boolean).join(" · ") || "Criador não informado", "cardEyebrow"),
+  );
+  const idRow = el("div", undefined, "modelIdRow");
+  const copy = btn("Copiar ID", async () => {
+    try {
+      await navigator.clipboard.writeText(m.id);
+      copy.textContent = "Copiado";
+      notify?.("Identificador copiado: " + m.id);
+    } catch {
+      notify?.("Não foi possível copiar automaticamente. ID: " + m.id);
+    }
+    setTimeout(() => (copy.textContent = "Copiar ID"), 1800);
+  });
+  copy.className = "copyId";
+  copy.setAttribute("aria-label", "Copiar identificador de " + name);
+  idRow.append(el("span", m.id, "modelId"), copy);
   const ctr = el("div", undefined, "controls");
-  const pick = btn(selected ? "Remover da comparação" : "Comparar", () =>
-    compare(m),
-  );
+  const detailBtn = btn("Abrir ficha", () => detail(m));
+  detailBtn.setAttribute("aria-label", "Abrir ficha de " + name);
+  const pick = btn(selected ? "Remover da comparação" : "Comparar", () => compare(m));
   pick.setAttribute("aria-pressed", String(selected));
+  pick.setAttribute("aria-label", (selected ? "Remover " : "Adicionar ") + name + (selected ? " da comparação" : " à comparação"));
   pick.dataset.model = m.id;
-  ctr.append(
-    btn("Abrir ficha", () => detail(m)),
-    pick,
+  ctr.append(detailBtn, pick);
+  n.append(
+    top,
+    el("h3", name),
+    idRow,
+    el("p", m.description || "Descrição não informada pela fonte.", "description"),
+    modelChips(m),
+    modelMetrics(m),
+    ctr,
   );
-  n.append(dl, ctr);
   return n;
 }
+export function modelSummary(m) {
+  const box = el("div", undefined, "modelSummary");
+  box.append(
+    el("p", m.description || "Descrição não informada pela fonte.", "description"),
+    modelChips(m),
+    modelMetrics(m),
+  );
+  return box;
+}
+
 function pairs(obj) {
   const simple = Object.entries(obj || {})
     .filter(([, v]) => v == null || typeof v !== "object")
@@ -241,13 +300,17 @@ export function renderResult(host, p, op, go, more) {
       if (!offers.has(key)) offers.set(key, { sig, values: new Map() });
       const v = offers.get(key).values;
       if (!v.has(r.id)) v.set(r.id, []);
-      v.get(r.id).push(r.preço + (r.variante ? " (" + r.variante + ")" : ""));
+      const numeric = Number(String(r.preço).match(/[\d.,]+/)?.[0].replaceAll(".", "").replace(",", "."));
+      v.get(r.id).push({ text: r.preço + (r.variante ? " (" + r.variante + ")" : ""), numeric });
     }
     if (offers.size) {
       const t = el("table"),
         head = t.createTHead().insertRow();
-      for (const key of ["Condições da oferta", ...byId.values()])
-        head.append(el("th", key));
+      for (const key of ["Condições da oferta", ...byId.values()]) {
+        const th = el("th", key);
+        th.scope = "col";
+        head.append(th);
+      }
       const tbody = t.createTBody();
       for (const o of offers.values()) {
         const tr = tbody.insertRow(),
@@ -262,14 +325,31 @@ export function renderResult(host, p, op, go, more) {
         tr.insertCell().textContent = o.sig
           .map((v, i) => labels[i] + ": " + txt(v))
           .join(" · ");
-        for (const id of byId.keys())
-          tr.insertCell().textContent =
-            o.values.get(id)?.join("; ") || "Sem oferta correspondente";
+        const comparable = [...o.values.values()]
+          .map((vals) => Math.min(...vals.map((x) => x.numeric).filter(Number.isFinite)))
+          .filter(Number.isFinite);
+        const best = comparable.length > 1 ? Math.min(...comparable) : null;
+        for (const id of byId.keys()) {
+          const cell = tr.insertCell();
+          const vals = o.values.get(id) || [];
+          cell.textContent = vals.map((x) => x.text).join("; ") || "Sem oferta correspondente";
+          if (best !== null && vals.some((x) => x.numeric === best)) {
+            cell.className = "best";
+            cell.title = "Menor valor nestas mesmas condições de provedor, região, dimensão, unidade e faixa";
+          }
+        }
       }
       const sc = el("div", undefined, "scroll");
       sc.tabIndex = 0;
+      sc.setAttribute("role", "region");
+      sc.setAttribute("aria-label", "Matriz de ofertas comparáveis");
       sc.append(t);
-      host.append(sc, el("h3", "Tarifas e fontes por modelo"), table(rows));
+      host.append(
+        el("p", "Destaque verde apenas quando há outro modelo nas mesmas condições de provedor, região, dimensão, unidade e faixa.", "muted"),
+        sc,
+        el("h3", "Tarifas e fontes por modelo"),
+        table(rows),
+      );
     } else
       host.append(el("p", "Nenhuma oferta comparável retornada.", "muted"));
   } else if (path.endsWith("/pricing")) host.append(table(pricingRows(d)));
@@ -296,8 +376,11 @@ export function renderResult(host, p, op, go, more) {
     const box = el("div", undefined, "scroll");
     const t = el("table");
     const hr = t.createTHead().insertRow();
-    for (const k of [...Object.keys(rows[0] || {}), "ação"])
-      hr.append(el("th", k.replaceAll("_", " ")));
+    for (const k of [...Object.keys(rows[0] || {}), "ação"]) {
+      const th = el("th", k.replaceAll("_", " "));
+      th.scope = "col";
+      hr.append(th);
+    }
     const body = t.createTBody();
     for (const r of rows) {
       const tr = body.insertRow();
@@ -315,6 +398,9 @@ export function renderResult(host, p, op, go, more) {
           ),
         );
     }
+    box.tabIndex = 0;
+    box.setAttribute("role", "region");
+    box.setAttribute("aria-label", path === "/providers" ? "Tabela de provedores" : "Tabela de benchmarks");
     box.append(t);
     host.append(rows.length ? box : el("p", "Nenhum registro."));
   } else if (path.endsWith("/benchmarks") && d?.sources)
@@ -362,7 +448,10 @@ export function renderResult(host, p, op, go, more) {
         if (Array.isArray(v)) host.append(raw(k + " (" + v.length + ")", v));
         else host.append(el("p", k + ": " + txt(v)));
     } else {
-      host.append(pairs(d));
+      if (d.display_name && Object.hasOwn(d, "context_window")) host.append(modelSummary(d));
+      const allFields = el("details");
+      allFields.append(el("summary", "Todos os campos retornados"), pairs(d));
+      host.append(allFields);
       for (const [k, v] of Object.entries(d))
         if (v && typeof v === "object") host.append(raw(k, v));
     }

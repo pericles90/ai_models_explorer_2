@@ -10,6 +10,9 @@ import {
   pricingRows,
   certifiedCost,
   endpoint,
+  compact,
+  pricingSummary,
+  providerCount,
 } from "../core.mjs";
 const ops = JSON.parse(
   await readFile(new URL("../operations.json", import.meta.url)),
@@ -230,4 +233,19 @@ test("Leitura sem credenciais: cabeçalhos e corpo apenas para POST", async () =
   });
   assert.equal(out.method, "POST");
   assert.ok(out.at);
+});
+
+test("Resumo de preços da API atual e formato compacto", () => {
+  const model = {
+    provider_count: 9,
+    pricing: {
+      currency: "USD",
+      summary: { currency: "USD", min_input_per_1m: 4, min_output_per_1m: 20, provider_count: 9 },
+    },
+  };
+  assert.equal(pricingSummary(model).min_input_per_1m, 4);
+  assert.equal(providerCount(model), 9);
+  assert.equal(pricingSummary({ pricing: { min_input_per_1m: 1 } }).min_input_per_1m, 1);
+  assert.match(compact(1000000), /mi/);
+  assert.equal(compact(null), "Não informado");
 });

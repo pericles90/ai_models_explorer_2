@@ -16,7 +16,7 @@ def main():
     args=argparse.ArgumentParser();args.add_argument('--live',action='store_true');args=args.parse_args()
     server=ThreadingHTTPServer(('127.0.0.1',0),partial(Quiet,directory=ROOT));threading.Thread(target=server.serve_forever,daemon=True).start()
     url=f'http://127.0.0.1:{server.server_port}/'
-    models=[{'id':'sample-'+s,'display_name':'Modelo '+s,'type':'language','creator':'Teste','context_window':8192,'pricing':{'currency':'BRL','min_input_per_1m':0,'min_output_per_1m':None}} for s in ['A','B']]
+    models=[{'id':'sample-'+s,'display_name':'Modelo '+s,'description':'Modelo de teste para triagem.','type':'language','creator':'Teste','family':'teste','context_window':128000,'max_output_tokens':8192,'provider_count':3,'release_date':'2026-01-15','modalities':{'input':['text','image'],'output':['text']},'capabilities':{'reasoning':True,'function_calling':True},'pricing':{'currency':'BRL','summary':{'currency':'BRL','min_input_per_1m':0,'min_output_per_1m':None,'provider_count':3}}} for s in ['A','B']]
     class State:
         post=False
     def route(r):
@@ -42,12 +42,12 @@ def main():
             assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
             if args.live:
                 assert page.locator('.card').count()>0,'Catálogo ao vivo não retornou modelos';print('Modelo:',page.locator('.card h3').first.inner_text());break
-            assert page.locator('.card').count()==2;assert 'BRL 0' in page.locator('.card').first.inner_text();assert 'Não informado' in page.locator('.card').first.inner_text()
-            page.get_by_text('Filtros e ordenação',exact=True).click();page.locator('#filters [name=currency]').fill('BRL');page.get_by_role('button',name='Aplicar filtros').click();page.locator('.card button[data-model]').first.wait_for()
+            assert page.locator('.card').count()==2;assert 'BRL 0' in page.locator('.card').first.inner_text();assert 'Não informado' in page.locator('.card').first.inner_text();assert 'Visão' in page.locator('.card').first.inner_text();assert 'Raciocínio' in page.locator('.card').first.inner_text()
+            page.get_by_text('Filtros e ordenação',exact=True).click();page.locator('#filters [name=currency]').select_option('BRL');page.get_by_role('button',name='Aplicar filtros').click();page.locator('.card button[data-model]').first.wait_for()
             page.get_by_role('button',name='Abrir ficha').first.click();page.get_by_role('button',name='Preços',exact=True).click();assert page.locator('#opForm [name=currency]').input_value()=='BRL'
             page.get_by_role('button',name='Catálogo',exact=True).click()
             for i in [0,1]:page.locator('.card button[data-model]').nth(i).click()
-            page.locator('#compareTab').click();page.locator('#runCompare').click();page.get_by_text('Sem tarifas informadas: Modelo B').wait_for()
+            assert page.locator('#compareTray').is_visible();assert 'compare=sample-A%2Csample-B' in page.url;page.locator('#tableView').click();assert page.locator('.catalogTable').count()==1;page.locator('#gridView').click();page.locator('#compareTab').click();assert 'Especificações lado a lado' in page.locator('#compareSpecs').inner_text();page.locator('#runCompare').click();page.get_by_text('Sem tarifas informadas: Modelo B').wait_for()
             assert 'Sem oferta correspondente' in page.locator('#compareData').inner_text()
             assert page.evaluate('document.documentElement.scrollWidth === innerWidth')
             page.locator('#workTab').click();page.locator('#operation').select_option(label='Simular custo de vários modelos • POST');page.locator('#opForm [name=models]').fill('sample-A,sample-B');page.locator('#opForm button').click();page.get_by_text('Sem tarifa para a estimativa: sample-B').wait_for()

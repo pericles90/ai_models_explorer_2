@@ -9,6 +9,20 @@ export const money = (v, unit) =>
   number(v) && typeof unit === "string" && unit.trim()
     ? unit + " " + nfmt(v)
     : "Não informado";
+export const compact = (v) =>
+  number(v)
+    ? new Intl.NumberFormat("pt-BR", {
+        notation: "compact",
+        maximumFractionDigits: v >= 1000000 ? 2 : 1,
+      }).format(v)
+    : "Não informado";
+export const pricingSummary = (m) => m?.pricing?.summary || m?.pricing || {};
+export const providerCount = (m) =>
+  number(m?.provider_count)
+    ? m.provider_count
+    : number(pricingSummary(m).provider_count)
+      ? pricingSummary(m).provider_count
+      : null;
 export const modelName = (m) =>
   m?.display_name || m?.name || m?.id || "Modelo sem nome";
 export const itemId = (v) => (typeof v === "string" ? v.trim() : "");

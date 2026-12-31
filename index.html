@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <meta
+      name="description"
+      content="Explore e compare modelos de IA generativa, contexto, capacidades, preços por provedor e benchmarks com dados da CloudPrice."
+    />
+    <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self';script-src 'self';style-src 'self';connect-src 'self' https://ai.cloudprice.net;img-src 'self' data:;object-src 'none';base-uri 'none';form-action 'none'"
     />
@@ -15,135 +19,271 @@
     <a class="skip" href="#main">Pular para o conteúdo</a>
     <header>
       <div class="wrap mast">
-        <a class="brand" href="./" aria-label="AI Models Explorer 2"
-          ><b aria-hidden="true">M²</b> AI Models Explorer
-          <strong>02</strong></a
-        ><a
-          href="https://cloudprice.net/models/api"
-          target="_blank"
-          rel="noopener noreferrer"
-          >Fonte: CloudPrice ↗</a
-        >
+        <a class="brand" href="./" aria-label="AI Models Explorer 2, início">
+          <b aria-hidden="true">M²</b>
+          <span>AI Models Explorer</span>
+          <strong>02</strong>
+        </a>
+        <div class="mastLinks">
+          <a
+            href="https://github.com/pericles90/ai_models_explorer_2"
+            target="_blank"
+            rel="noopener noreferrer"
+            >GitHub</a
+          >
+          <a
+            class="sourceLink"
+            href="https://cloudprice.net/models/api"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Fonte: CloudPrice ↗</a
+          >
+        </div>
       </div>
     </header>
+
     <main id="main" class="wrap">
-      <p class="kicker">INTELIGÊNCIA ARTIFICIAL / CATÁLOGO</p>
-      <h1>Atlas de modelos<span>.</span></h1>
-      <p class="lead">
-        Encontre modelos generativos e compare contexto, preços e benchmarks sem
-        misturar provedores, regiões ou unidades.
-      </p>
-      <nav aria-label="Áreas">
-        <button type="button" id="catalogTab" aria-pressed="true">
-          Catálogo</button
-        ><button id="compareTab" aria-pressed="false">Comparar (0)</button
-        ><button id="workTab" aria-pressed="false">Consultas da API</button>
-      </nav>
-      <section id="catalog" aria-label="Catálogo de modelos">
-        <form id="filters">
-          <label for="query">Buscar um modelo</label>
-          <div class="search">
-            <input
-              id="query"
-              name="q"
-              type="search"
-              maxlength="200"
-              placeholder="Nome, família ou identificador"
-              list="suggestions"
-              autocomplete="off"
-            /><datalist id="suggestions"></datalist
-            ><button class="primary">Buscar</button>
+      <section class="hero" aria-labelledby="pageTitle">
+        <div>
+          <p class="kicker">INTELIGÊNCIA ARTIFICIAL / CATÁLOGO COMPARÁVEL</p>
+          <h1 id="pageTitle">Atlas de modelos<span>.</span></h1>
+          <p class="lead">
+            Triagem rápida por contexto, capacidades e preço. Comparação
+            cuidadosa por provedor, região e unidade, sem misturar condições
+            diferentes.
+          </p>
+        </div>
+        <dl class="heroStats" aria-label="Resumo da consulta atual">
+          <div>
+            <dt>Exibidos</dt>
+            <dd id="statShown">…</dd>
           </div>
-          <details id="facets">
-            <summary>Filtros e ordenação</summary>
-            <div id="facetFields" class="fields"></div>
-            <div class="fields">
-              <label
-                >Ordenar por<select name="sort">
-                  <option value="-intelligence_index_rank">
-                    Padrão da CloudPrice
-                  </option>
-                  <option value="name">Nome</option>
-                  <option value="-context_window">Maior contexto</option>
-                  <option value="input_price">Preço de entrada</option>
-                  <option value="output_price">Preço de saída</option>
-                </select></label
-              ><label
-                >Moeda<input
-                  name="currency"
-                  value="USD"
-                  required
-                  pattern="[a-zA-Z]{3}"
-                  maxlength="3" /></label
-              ><label
-                >Preço disponível<select name="has_pricing">
-                  <option value="">Todos</option>
-                  <option value="true">Sim</option>
-                  <option value="false">Não</option>
-                </select></label
+          <div>
+            <dt>No catálogo</dt>
+            <dd id="statTotal">…</dd>
+          </div>
+          <div>
+            <dt>Selecionados</dt>
+            <dd id="statSelected">0 de 5</dd>
+          </div>
+        </dl>
+      </section>
+
+      <nav class="tabs" aria-label="Áreas">
+        <button type="button" id="catalogTab" aria-pressed="true">Catálogo</button>
+        <button type="button" id="compareTab" aria-pressed="false">Comparar (0)</button>
+        <button type="button" id="workTab" aria-pressed="false">Consultas da API</button>
+      </nav>
+
+      <section id="catalog" aria-label="Catálogo de modelos">
+        <form id="filters" class="toolbar" autocomplete="off">
+          <div class="searchBlock">
+            <label for="query">Buscar um modelo</label>
+            <div class="search">
+              <span class="searchIcon" aria-hidden="true">⌕</span>
+              <input
+                id="query"
+                name="q"
+                type="search"
+                maxlength="200"
+                placeholder="Nome, família ou identificador"
+                autocomplete="off"
+                role="combobox"
+                aria-expanded="false"
+                aria-controls="suggestions"
+                aria-autocomplete="list"
+              />
+              <button
+                id="clearQuery"
+                class="iconButton"
+                type="button"
+                aria-label="Limpar busca"
+                hidden
               >
+                ×
+              </button>
+              <kbd aria-hidden="true">Ctrl K</kbd>
+              <button class="primary" type="submit">Buscar</button>
+              <div id="suggestions" class="suggestions" role="listbox" hidden></div>
             </div>
-            <p class="muted" id="facetStatus"></p>
-            <button>Aplicar filtros</button>
-            <button id="clear" type="button">Limpar</button>
+            <div class="quickSearch" aria-label="Buscas rápidas">
+              <span>Experimente:</span>
+              <button type="button" data-quick="claude">Claude</button>
+              <button type="button" data-quick="gpt">GPT</button>
+              <button type="button" data-quick="gemini">Gemini</button>
+              <button type="button" data-quick="llama">Llama</button>
+              <button type="button" data-quick="deepseek">DeepSeek</button>
+            </div>
+          </div>
+
+          <div class="toolbarControls">
+            <label>
+              Ordenar por
+              <select name="sort">
+                <option value="-intelligence_index_rank">
+                  Ranking de inteligência da fonte
+                </option>
+                <option value="name">Nome</option>
+                <option value="-context_window">Maior contexto</option>
+                <option value="input_price">Menor preço de entrada</option>
+                <option value="output_price">Menor preço de saída</option>
+              </select>
+            </label>
+            <label>
+              Moeda
+              <select name="currency">
+                <option value="USD">USD</option>
+                <option value="BRL">BRL</option>
+                <option value="EUR">EUR</option>
+                <option value="GBP">GBP</option>
+              </select>
+            </label>
+            <label>
+              Preço disponível
+              <select name="has_pricing">
+                <option value="">Todos</option>
+                <option value="true">Com preço</option>
+                <option value="false">Sem preço</option>
+              </select>
+            </label>
+            <div class="viewToggle" role="group" aria-label="Formato dos resultados">
+              <span>Visão</span>
+              <div>
+                <button type="button" id="gridView" aria-pressed="true">Cards</button>
+                <button type="button" id="tableView" aria-pressed="false">Tabela</button>
+              </div>
+            </div>
+          </div>
+
+          <details id="facets">
+            <summary>
+              <span>Filtros e ordenação</span>
+              <span id="facetCount" class="countBadge" hidden>0 ativos</span>
+            </summary>
+            <p class="muted facetIntro">
+              Combine grupos para refinar. A ordenação e a moeda ficam na barra
+              acima e são preservadas ao limpar os filtros.
+            </p>
+            <div id="facetFields" class="facetGrid"></div>
+            <p class="muted" id="facetStatus" role="status"></p>
+            <div class="controls facetActions">
+              <button class="primary" type="submit">Aplicar filtros</button>
+              <button id="clear" type="button">Limpar filtros</button>
+            </div>
           </details>
         </form>
+
+        <div id="activeFilters" class="activeFilters" aria-label="Filtros ativos"></div>
+
         <div class="sectionHead">
-          <h2>Modelos</h2>
+          <div>
+            <h2>Modelos</h2>
+            <p class="muted sectionHint">
+              Preços nos cards são os menores valores retornados por 1 milhão
+              de tokens. Eles podem vir de provedores ou regiões diferentes.
+            </p>
+          </div>
           <span id="catalogStatus" role="status"></span>
         </div>
-        <div id="cards" class="grid"></div>
-        <div class="controls">
-          <button id="more" hidden>Carregar próxima página</button
-          ><button id="retry" hidden>Tentar novamente</button>
+
+        <div id="cards" class="grid" aria-busy="true"></div>
+        <div class="controls loadControls">
+          <button id="more" hidden>Carregar próxima página</button>
+          <button id="retry" hidden>Tentar novamente</button>
         </div>
       </section>
-      <section id="compare" hidden>
-        <h2>Sua comparação</h2>
-        <p>
-          Escolha de dois a cinco modelos no catálogo. A CloudPrice escolhe uma
-          região representativa por provedor; valores de regiões, unidades e
-          faixas diferentes não são intercambiáveis.
-        </p>
+
+      <section id="compare" hidden aria-label="Comparação de modelos">
+        <div class="sectionHead">
+          <div>
+            <h2>Sua comparação</h2>
+            <p class="muted sectionHint">
+              Primeiro as especificações lado a lado. Depois as ofertas, com
+              provedor, região, dimensão e unidade separados.
+            </p>
+          </div>
+        </div>
         <div id="picks" class="picks"></div>
         <div class="controls">
-          <button id="runCompare" class="primary">Comparar ofertas</button
-          ><button id="calcSelection">Estimar custo dos selecionados</button>
+          <button id="runCompare" class="primary">Comparar ofertas</button>
+          <button id="calcSelection">Estimar custo dos selecionados</button>
+          <button id="clearSelection">Limpar seleção</button>
         </div>
+        <div id="compareSpecs"></div>
         <div id="compareData" aria-live="polite"></div>
       </section>
-      <section id="work" hidden>
-        <h2>Consultas da API</h2>
-        <p>
-          Consulte diretamente os recursos públicos da API de modelos. Cálculos
-          são estimativas, não executam inferência nem contratam infraestrutura.
-        </p>
-        <label>Operação<select id="operation"></select></label>
-        <p id="opHelp" class="muted"></p>
-        <form id="opForm">
-          <div class="fields" id="opFields"></div>
-          <button class="primary">Consultar CloudPrice</button>
-        </form>
-        <div id="opResult" aria-live="polite"></div>
+
+      <section id="work" hidden aria-label="Consultas da API">
+        <div class="sectionHead">
+          <div>
+            <h2>Consultas da API</h2>
+            <p class="muted sectionHint">
+              Ferramentas agrupadas por tarefa. Cálculos são estimativas, não
+              executam inferência nem contratam infraestrutura.
+            </p>
+          </div>
+        </div>
+        <div class="workLayout">
+          <div class="panel workFormPanel">
+            <label>
+              Operação
+              <select id="operation"></select>
+            </label>
+            <p id="opHelp" class="muted"></p>
+            <form id="opForm">
+              <div class="fields" id="opFields"></div>
+              <button class="primary" type="submit">Consultar CloudPrice</button>
+            </form>
+          </div>
+          <div class="panel workResultPanel">
+            <h3>Resultado</h3>
+            <div id="opResult" aria-live="polite">
+              <p class="muted">
+                Escolha uma operação e consulte. O resumo aparece aqui e o JSON
+                completo fica recolhido ao final.
+              </p>
+            </div>
+          </div>
+        </div>
       </section>
-      <dialog id="detail">
+
+      <dialog id="detail" aria-labelledby="dialogTitle">
         <div class="dialogHead">
-          <h2 id="dialogTitle">Ficha do modelo</h2>
-          <button id="close">Fechar</button>
+          <div>
+            <p class="kicker dialogKicker">FICHA DO MODELO</p>
+            <h2 id="dialogTitle">Ficha do modelo</h2>
+          </div>
+          <button id="close" aria-label="Fechar ficha">Fechar ×</button>
         </div>
         <div id="detailContent"></div>
       </dialog>
+
       <footer>
-        <strong>AI Models Explorer 2</strong
-        ><span
-          >Projeto independente. Dados consultados sob demanda em
+        <strong>AI Models Explorer 2</strong>
+        <span>
+          Projeto independente. Dados consultados sob demanda em
           <a href="https://cloudprice.net/models">CloudPrice</a>. Sem chaves,
           downloads de catálogo ou pedidos de inferência.
-          <a href="https://cloudprice.net/content/terms">Termos da fonte</a
-          >.</span
-        >
+          <a href="https://cloudprice.net/content/terms">Termos da fonte</a>.
+        </span>
       </footer>
     </main>
+
+    <aside id="compareTray" class="compareTray" aria-label="Modelos selecionados para comparar" hidden>
+      <div class="wrap trayInner">
+        <div class="trayText">
+          <strong id="trayTitle">0 selecionados</strong>
+          <span id="trayHint">Selecione mais um para comparar.</span>
+        </div>
+        <div id="trayPicks" class="trayPicks"></div>
+        <div class="trayActions">
+          <button id="trayCost" type="button">Estimar custo</button>
+          <button id="trayCompare" class="primary" type="button">Comparar agora</button>
+        </div>
+      </div>
+    </aside>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <script type="module" src="./app.mjs"></script>
   </body>
 </html>
